@@ -9,7 +9,8 @@
 - `MarketMood.MoodNumCount`：涨跌家数、涨停/跌停家数、沪深京成交额与昨日成交额；
 - `HomeDingPan.RiseFallAnalysis`：涨停/跌停/炸板家数与炸板率；
 - `HomeDingPan.MarketCapacity`：分钟级官方预测量能曲线，盘中直接取不超过当前时刻的最后一条 `yclnstr`，收盘后取实际全天成交额；
-- `DailyLimitResumption.GetPlateInfo_w38`（历史 `HisLimitResumption.GetPlateInfo_w38`）：开盘啦涨停复盘板块分组，直接作为「涨停原因Top / 主线板块」，并与个股原因短标签、归因板块、连板数一一对应；下方归档的一句话复盘与「主线持续天数」也按此同口径统计；
+- `DailyLimitResumption.GetPlateInfo_w38`（历史 `HisLimitResumption.GetPlateInfo_w38`）：开盘啦涨停复盘板块分组，直接作为「涨停原因Top / 主线板块」，并与个股原因短标签、归因板块一一对应；下方归档的一句话复盘与「主线持续天数」也按此同口径统计；
+  - 连板数以**东财涨停池同代码 `lbc`** 校准（同 `zbc` 补齐方式）：开盘啦复盘的连板数会有滞后（2 板仍标「首板」1，如 12-28 浙江东方/龙蟠科技/华宏科技/梅雁吉祥），东财缺失时退开盘啦 `rmap.lbc` 与 `PidType` 分组（1 首板 / 2 二板 / 3 三板）；
 - `HomeDingPan.DailyLimitPerformance`（PidType 1..5）与 `DailyLimitPerformance2`（Type=5）：涨停/炸板个股明细（封单、涨停/炸板时间、涨停原因/题材标签、涨跌幅），东财 push2ex 池为备源。
   - 连板/首板表「涨停原因」列即开盘啦原因短标签，括号内为当日同原因只数（如「数字经济(8)」「石油石化(1)」）；
   - 连板/首板表保留「炸板」列（电脑版显示；手机版隐藏该列，非 0 次数以封板时间右上角的蓝色纯数字上标展示，如「09:25:00²」，不显示「炸」字）；数据取东财涨停池同代码 `zbc` 补齐；首板表列顺序为 名称/代码/封板时间/炸板/涨停原因/封单，封单位于涨停原因之后；
