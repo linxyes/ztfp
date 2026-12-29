@@ -286,11 +286,10 @@ function fmtFund(v){if(v==null)return'--';return v>=1e8?(v/1e8).toFixed(2)+'亿'
 function fmtNet(v){if(v==null)return'--';const a=Math.abs(v);return (v>0?'+':v<0?'-':'')+(a>=1e8?(a/1e8).toFixed(2)+'亿':Math.round(a/1e4)+'万')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function board(c){if(/^(920|8|4)/.test(c))return'30cm';if(/^(300|301|688|689)/.test(c))return'20cm';return''}
-function inWindow(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return false;const hm=n.getUTCHours()*100+n.getUTCMinutes();return hm>=800&&hm<=1555}
-function inPre(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return false;const hm=n.getUTCHours()*100+n.getUTCMinutes();return hm>=600&&hm<800}
+function fastWindow(){const hm=bjNow().getUTCHours()*100+bjNow().getUTCMinutes();return hm>=1000&&hm<1600}
 function note(t){$('msg').textContent=t;$('msg').hidden=false}
 function pat(){try{return localStorage.getItem('zdzb_pat')||''}catch(e){return ''}}
-function updateStatus(){const on=inWindow();document.querySelector('.live-dot').classList.toggle('off',!on)}
+function updateStatus(){const on=fastWindow();document.querySelector('.live-dot').classList.toggle('off',!on)}
 function renderMkt(m){m=m||{};
 $('mkTitle').textContent=(m.scope||'全市场')+'涨跌家数';
 $('mkUp').textContent=m.up==null?'--':m.up;
@@ -337,14 +336,14 @@ function showDay(key){var sel=$('daySel');if(sel)sel.value=key||'';
 if(!key||!ARC[key]){if(LAST){render(LAST);renderReview(ARC,LAST);$('clock').textContent='快照 '+LAST.u}return}
 var snap=arcToSnap(ARC[key],key);render(snap);renderReview(ARC,snap);$('clock').textContent='快照 '+(ARC[key].u||mmdd(key)+' 15:00')}
 function loadArchive(){fetch('archive.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(a){if(a&&typeof a==='object'){ARC=a;fillDays();if(!$('daySel').value)renderReview(ARC,LAST);else showDay($('daySel').value)}}).catch(function(){})}
-var busy=false,curU='',polling=0,next=0,MS=300000,MS_OFF=900000,lastAuto=0,lastChk=0;
+var busy=false,curU='',polling=0,next=0,MS_FAST=300000,MS_SLOW=900000,lastAuto=0,lastChk=0;
 function load(manual){
 if(busy)return;busy=true;
 const b=$('refreshBtn');b.classList.add('loading');b.textContent='刷新中';
 fetch('zdzb_latest.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
 if(!j||!j.zt||!j.zt.pool)throw new Error('数据格式异常');
 curU=j.u;LAST=j;if(!$('daySel').value){render(j);$('clock').textContent='快照 '+j.u}loadArchive();if(!manual)$('msg').hidden=true;
-}).catch(function(e){if(manual)note('刷新失败：'+e.message+'，已保留上次数据')}).then(function(){busy=false;b.classList.remove('loading');b.textContent='刷新';next=Date.now()+MS;updateStatus()});
+}).catch(function(e){if(manual)note('刷新失败：'+e.message+'，已保留上次数据')}).then(function(){busy=false;b.classList.remove('loading');b.textContent='刷新';next=Date.now()+(fastWindow()?MS_FAST:MS_SLOW);updateStatus()});
 }
 function poll(){
 var n=0,old=curU;clearInterval(polling);
@@ -374,15 +373,15 @@ $('tcBtn').addEventListener('click',function(){try{localStorage.removeItem('zdzb
 function uUtc(u){var m=/^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(u||'');if(!m)return 0;return Date.UTC(bjNow().getUTCFullYear(),+m[1]-1,+m[2],+m[3],+m[4]);}
 function tick(){
 updateStatus();
-var off=!inWindow(),ms=off?MS_OFF:MS;
+var fast=fastWindow(),ms=fast?MS_FAST:MS_SLOW;
 $('hint').hidden=false;
 var left=Math.max(0,next-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
-$('hint').textContent=(off?(inPre()?'盘前 ':'盘后 '):'')+('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
+$('hint').textContent=('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
 if(left<=0&&!busy){next=Date.now()+ms;load(false);}
 var now=Date.now();
-if(!off&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
+if(fast&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
 }
-load(false);next=Date.now()+(inWindow()?MS:MS_OFF);tick();setInterval(tick,1000);
+load(false);next=Date.now()+(fastWindow()?MS_FAST:MS_SLOW);tick();setInterval(tick,1000);
 </script>
 </body>
 </html>

@@ -2,23 +2,17 @@ name: 更新涨跌炸板快照
 
 on:
   schedule:
-    # 全天每 5 分钟唤醒：避免低频 cron 被 GitHub 丢弃/拖延；
-    # 脚本自行判断盘前（06:00-08:00，每 15 分钟抓）、盘中（08:00-15:55，每 5 分钟抓）
-    # 与盘后（15:55-23:55，每 15 分钟补抓），三者串行衔接、互不并发，其余时段秒退。
-    - cron: '*/5 * * * 1-5'
-  # 手动抓取：页面刷新按钮触发，立即抓一次，不受交易时段限制；
-  # 传 loop=1 时按定时任务方式持续运行至收盘
+    # 每 5 分钟唤醒一次（避免低频 cron 被 GitHub 丢弃/拖延）；
+    # 脚本按快照年龄判断抓或不抓：10:00-16:00 每 5 分钟，16:00-次日 10:00 每 15 分钟。
+    # 每次唤醒即抓即退，不使用长循环，避免占用并发组导致后续定时触发被排队/取消。
+    - cron: '*/5 * * * *'
+  # 手动抓取：页面刷新按钮触发，立即抓一次，不受间隔限制
   workflow_dispatch:
-    inputs:
-      loop:
-        description: '1=持续运行至收盘'
-        required: false
-        default: '0'
 
 permissions:
   contents: write
 
-# 定时循环与手动触发分开排队，手动抓取不必等循环结束
+# 定时与手动分开排队，手动抓取不必等定时任务结束
 concurrency:
   group: zdzb-fetch-${{ github.event_name }}
   cancel-in-progress: false
@@ -26,8 +20,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    # 单 run 最长 6 小时；到点后排在 pending 的下一个 run 立即接力
-    timeout-minutes: 360
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,31 +31,20 @@ jobs:
       - name: 抓取快照
         env:
           EVENT: ${{ github.event_name }}
-          LOOP: ${{ github.event.inputs.loop }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          in_window() {
-            local dow hm
-            dow=$(TZ=Asia/Shanghai date +%u)
+          # 10:00-16:00（北京时）间隔 300s，16:00-次日 10:00 间隔 900s
+          gap_seconds() {
+            local hm
             hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-            [ "$dow" -le 5 ] && [ "$hm" -ge 800 ] && [ "$hm" -le 1555 ]
+            if [ "$hm" -ge 1000 ] && [ "$hm" -lt 1600 ]; then
+              echo 300
+            else
+              echo 900
+            fi
           }
-          # 盘前窗口：交易日 06:00-08:00，每 15 分钟抓一次最新快照
-          in_premarket() {
-            local dow hm
-            dow=$(TZ=Asia/Shanghai date +%u)
-            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-            [ "$dow" -le 5 ] && [ "$hm" -ge 600 ] && [ "$hm" -lt 800 ]
-          }
-          # 盘后窗口：交易日 15:55-23:55，开盘啦会陆续补齐涨停原因/概念等复盘数据
-          in_afterhours() {
-            local dow hm
-            dow=$(TZ=Asia/Shanghai date +%u)
-            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-            [ "$dow" -le 5 ] && [ "$hm" -ge 1555 ] && [ "$hm" -le 2355 ]
-          }
-          # 距上次快照 u（MM-DD HH:MM，北京时）的秒数；缺失/异常返回大值以便立即抓取
+          # 距上次快照 u（MM-DD HH:MM，北京时）的秒数；跨日按前一天计算；缺失/异常返回大值以便立即抓取
           last_u_age() {
             python3 - <<'PY'
           import datetime, json, re
@@ -74,6 +56,8 @@ jobs:
               bj = datetime.timezone(datetime.timedelta(hours=8))
               now = datetime.datetime.now(bj)
               t = datetime.datetime(now.year, int(m[1]), int(m[2]), int(m[3]), int(m[4]), tzinfo=bj)
+              if t > now:
+                  t -= datetime.timedelta(days=1)
               print(max(0, int((now - t).total_seconds())))
           except Exception:
               print(99999)
@@ -102,64 +86,17 @@ jobs:
             done
             echo "推送失败，等待下一轮重试"
           }
-          # 手动触发：只抓一次就退出；loop=1 时按定时任务持续运行
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$LOOP" != "1" ]; then
+          # 手动触发：立即抓一次
+          if [ "$EVENT" = "workflow_dispatch" ]; then
             fetch_once
             exit 0
           fi
-          # 定时触发：盘后窗口每 15 分钟补抓一次，补齐开盘啦涨停原因/概念等复盘数据
-          if in_afterhours; then
-            age=$(last_u_age)
-            if [ "$age" -ge 900 ]; then
-              echo "盘后补抓，距上次快照 ${age}s"
-              fetch_once
-            else
-              echo "盘后距上次快照 ${age}s，未满 15 分钟，跳过"
-            fi
+          # 定时触发：按当前时段间隔判断，满间隔才抓
+          age=$(last_u_age)
+          gap=$(gap_seconds)
+          if [ "$age" -lt "$gap" ]; then
+            echo "距上次快照 ${age}s，未满 ${gap}s，跳过"
             exit 0
           fi
-          # 盘前窗口：每 15 分钟抓一次，抓完即退；仅临近开盘（07:45 后）的唤醒继续等待并衔接盘中循环。
-          # 这样盘前 15 分钟抓取不会与盘中 5 分钟循环并发，也不会堆积大量等待中的 run
-          if in_premarket; then
-            age=$(last_u_age)
-            if [ "$age" -ge 900 ]; then
-              echo "盘前抓取，距上次快照 ${age}s"
-              fetch_once
-            else
-              echo "盘前距上次快照 ${age}s，未满 15 分钟，跳过"
-            fi
-            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-            if [ "$hm" -lt 745 ]; then
-              exit 0
-            fi
-            # 临近开盘：等到 08:00 后接力盘中 5 分钟循环（因 GitHub cron 常延迟，保开盘准时开抓）
-            guard=0
-            while ! in_window && [ "$guard" -lt 40 ]; do
-              sleep 30
-              guard=$((guard + 1))
-            done
-            if ! in_window; then
-              echo "未到交易时段，退出"
-              exit 0
-            fi
-          else
-            dow=$(TZ=Asia/Shanghai date +%u)
-            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-            if [ "$dow" -gt 5 ] || [ "$hm" -lt 600 ] || [ "$hm" -gt 1555 ]; then
-              echo "非交易时段，无需抓取"
-              exit 0
-            fi
-            # 盘中唤醒时若已有循环刚抓过（4 分钟内），说明另一个 run 正在跑 5 分钟循环，直接退出防并发
-            age=$(last_u_age)
-            if [ "$age" -lt 240 ]; then
-              echo "盘中循环已在进行，距上次快照 ${age}s，跳过本次唤醒"
-              exit 0
-            fi
-          fi
-          # 交易时段内每 5 分钟抓取一次，直到收盘；单 run 到 6 小时上限后由 pending 的 run 接力，
-          # 避免反复依赖可能延迟数十分钟的 GitHub cron
-          while in_window; do
-            fetch_once
-            sleep 300
-          done
-          echo "已收盘，结束本轮运行"
+          echo "距上次快照 ${age}s，达到 ${gap}s 间隔，开始抓取"
+          fetch_once
