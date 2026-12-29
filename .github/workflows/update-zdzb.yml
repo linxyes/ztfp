@@ -3,7 +3,7 @@ name: 更新涨跌炸板快照
 on:
   schedule:
     # 全天每 5 分钟唤醒：避免低频 cron 被 GitHub 丢弃/拖延；
-    # 脚本自行判断交易时段（北京 08:00-15:55），时段外秒退。
+    # 脚本自行判断交易时段（北京 08:00-15:55，每 5 分钟抓）与盘后窗口（15:55-23:55，每 15 分钟补抓），其余时段秒退。
     - cron: '*/5 * * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受交易时段限制；
   # 传 loop=1 时按定时任务方式持续运行至收盘
@@ -47,6 +47,30 @@ jobs:
             hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
             [ "$dow" -le 5 ] && [ "$hm" -ge 800 ] && [ "$hm" -le 1555 ]
           }
+          # 盘后窗口：交易日 15:55-23:55，开盘啦会陆续补齐涨停原因/概念等复盘数据
+          in_afterhours() {
+            local dow hm
+            dow=$(TZ=Asia/Shanghai date +%u)
+            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
+            [ "$dow" -le 5 ] && [ "$hm" -ge 1555 ] && [ "$hm" -le 2355 ]
+          }
+          # 距上次快照 u（MM-DD HH:MM，北京时）的秒数；缺失/异常返回大值以便立即抓取
+          last_u_age() {
+            python3 - <<'PY'
+          import datetime, json, re
+          try:
+              u = json.load(open('zdzb_latest.json', encoding='utf-8')).get('u', '')
+              m = re.match(r'(\d\d)-(\d\d) (\d\d):(\d\d)', u)
+              if not m:
+                  raise ValueError()
+              bj = datetime.timezone(datetime.timedelta(hours=8))
+              now = datetime.datetime.now(bj)
+              t = datetime.datetime(now.year, int(m[1]), int(m[2]), int(m[3]), int(m[4]), tzinfo=bj)
+              print(max(0, int((now - t).total_seconds())))
+          except Exception:
+              print(99999)
+          PY
+          }
           fetch_once() {
             if ! python3 fetch_zdzb.py zdzb_latest.json; then
               echo "抓取失败，保留旧快照"
@@ -75,7 +99,18 @@ jobs:
             fetch_once
             exit 0
           fi
-          # 定时触发：交易日 06:00 起接单（06:00-08:00 等到开盘），15:55 后退出
+          # 定时触发：盘后窗口每 15 分钟补抓一次，补齐开盘啦涨停原因/概念等复盘数据
+          if in_afterhours; then
+            age=$(last_u_age)
+            if [ "$age" -ge 900 ]; then
+              echo "盘后补抓，距上次快照 ${age}s"
+              fetch_once
+            else
+              echo "盘后距上次快照 ${age}s，未满 15 分钟，跳过"
+            fi
+            exit 0
+          fi
+          # 交易时段：交易日 06:00 起接单（06:00-08:00 等到开盘），15:55 后退出
           dow=$(TZ=Asia/Shanghai date +%u)
           hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
           if [ "$dow" -gt 5 ] || [ "$hm" -lt 600 ] || [ "$hm" -gt 1555 ]; then

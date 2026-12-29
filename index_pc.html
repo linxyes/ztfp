@@ -108,10 +108,11 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .mi .mv .un{font-size:11px}
   .mi .ms{font-size:9.5px}
   .panel{border-radius:10px;margin-bottom:10px}
-  .ph{padding:10px 12px}
+  .ph{display:flex;flex-wrap:wrap;padding:10px 12px;gap:2px 6px}
   .ph h2{font-size:14px}
-  .ph .cnt{font-size:10px;padding:1px 8px}
-  .ph .top{font-size:11px;gap:2px 6px}
+  .ph .cnt{font-size:10px;padding:1px 8px;order:1;margin-left:auto}
+  .ph .top{order:2;width:100%;justify-content:center;font-size:11px;gap:2px 8px}
+  .ph .top .it:nth-child(n+4){display:none}
   table{font-size:11.5px}
   th{padding:6px 5px;font-size:10.5px}
   td{padding:6px 5px}
@@ -130,7 +131,6 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .lb{font-size:9px;padding:1px 4px}
   .bt{font-size:7px;margin-left:1px;padding:0 2px}
   .kpi .big{font-size:25px}
-  .ph .top .it:nth-child(n+2){display:none}
 }
 @media(max-width:340px){
   .code,.tm,.fd,.up,.dn,.zbc,.lb,.bt{white-space:nowrap}
@@ -141,11 +141,11 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .inner2{grid-template-columns:1fr 1fr}
   .inner2 .tw:first-child{border-right:1px solid var(--bd)}
   .panel{border-radius:9px;margin-bottom:8px}
-  .ph{padding:7px 6px;gap:3px;overflow:hidden}
+  .ph{padding:7px 6px;gap:2px 4px;overflow:hidden}
   .ph h2{font-size:11.5px}
   .ph .cnt{font-size:8px;padding:0 5px}
-  .ph .top{font-size:9px;gap:1px 4px;flex-wrap:nowrap;overflow:hidden}
-  .ph .top .it:nth-child(n+3){display:none}
+  .ph .top{font-size:9px;gap:1px 4px;flex-wrap:wrap;overflow:hidden}
+  .ph .top .it:nth-child(n+4){display:none}
   table{font-size:9px}
   th{padding:4px 6px;font-size:8.5px;white-space:nowrap;line-height:1.15}
   td{padding:4px 6px;white-space:nowrap;line-height:1.2}
@@ -336,7 +336,7 @@ function showDay(key){var sel=$('daySel');if(sel)sel.value=key||'';
 if(!key||!ARC[key]){if(LAST){render(LAST);renderReview(ARC,LAST);$('clock').textContent='快照 '+LAST.u}return}
 var snap=arcToSnap(ARC[key],key);render(snap);renderReview(ARC,snap);$('clock').textContent='快照 '+(ARC[key].u||mmdd(key)+' 15:00')}
 function loadArchive(){fetch('archive.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(a){if(a&&typeof a==='object'){ARC=a;fillDays();if(!$('daySel').value)renderReview(ARC,LAST);else showDay($('daySel').value)}}).catch(function(){})}
-var busy=false,curU='',polling=0,next=0,MS=300000,lastAuto=0,lastChk=0;
+var busy=false,curU='',polling=0,next=0,MS=300000,MS_OFF=900000,lastAuto=0,lastChk=0;
 function load(manual){
 if(busy)return;busy=true;
 const b=$('refreshBtn');b.classList.add('loading');b.textContent='刷新中';
@@ -373,14 +373,15 @@ $('tcBtn').addEventListener('click',function(){try{localStorage.removeItem('zdzb
 function uUtc(u){var m=/^(\d\d)-(\d\d) (\d\d):(\d\d)$/.exec(u||'');if(!m)return 0;return Date.UTC(bjNow().getUTCFullYear(),+m[1]-1,+m[2],+m[3],+m[4]);}
 function tick(){
 updateStatus();
-if(!inWindow()){$('hint').hidden=true;$('hint').textContent='';return;}$('hint').hidden=false;
+var off=!inWindow(),ms=off?MS_OFF:MS;
+$('hint').hidden=false;
 var left=Math.max(0,next-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
-$('hint').textContent=('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
-if(left<=0&&!busy){next=Date.now()+MS;load(false);}
+$('hint').textContent=(off?'盘后 ':'')+('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
+if(left<=0&&!busy){next=Date.now()+ms;load(false);}
 var now=Date.now();
-if(now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
+if(!off&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
 }
-load(false);next=Date.now()+MS;tick();setInterval(tick,1000);
+load(false);next=Date.now()+(inWindow()?MS:MS_OFF);tick();setInterval(tick,1000);
 </script>
 </body>
 </html>

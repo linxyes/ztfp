@@ -799,7 +799,7 @@ def sync_archive(data, archive_path, quotes=None):
     if not m or int(m.group(1)) * 60 + int(m.group(2)) < 15 * 60:
         return False
     td = data.get('td')
-    if not td:
+    if not td or td != datetime.datetime.now(BJ).strftime('%Y%m%d'):
         return False
     try:
         arc = json.load(open(archive_path, encoding='utf-8'))
