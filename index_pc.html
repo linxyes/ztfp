@@ -287,6 +287,7 @@ function fmtNet(v){if(v==null)return'--';const a=Math.abs(v);return (v>0?'+':v<0
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function board(c){if(/^(920|8|4)/.test(c))return'30cm';if(/^(300|301|688|689)/.test(c))return'20cm';return''}
 function inWindow(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return false;const hm=n.getUTCHours()*100+n.getUTCMinutes();return hm>=800&&hm<=1555}
+function inPre(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return false;const hm=n.getUTCHours()*100+n.getUTCMinutes();return hm>=600&&hm<800}
 function note(t){$('msg').textContent=t;$('msg').hidden=false}
 function pat(){try{return localStorage.getItem('zdzb_pat')||''}catch(e){return ''}}
 function updateStatus(){const on=inWindow();document.querySelector('.live-dot').classList.toggle('off',!on)}
@@ -376,7 +377,7 @@ updateStatus();
 var off=!inWindow(),ms=off?MS_OFF:MS;
 $('hint').hidden=false;
 var left=Math.max(0,next-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
-$('hint').textContent=(off?'盘后 ':'')+('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
+$('hint').textContent=(off?(inPre()?'盘前 ':'盘后 '):'')+('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
 if(left<=0&&!busy){next=Date.now()+ms;load(false);}
 var now=Date.now();
 if(!off&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}

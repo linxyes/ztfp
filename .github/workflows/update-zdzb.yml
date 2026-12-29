@@ -3,7 +3,8 @@ name: 更新涨跌炸板快照
 on:
   schedule:
     # 全天每 5 分钟唤醒：避免低频 cron 被 GitHub 丢弃/拖延；
-    # 脚本自行判断交易时段（北京 08:00-15:55，每 5 分钟抓）与盘后窗口（15:55-23:55，每 15 分钟补抓），其余时段秒退。
+    # 脚本自行判断盘前（06:00-08:00，每 15 分钟抓）、盘中（08:00-15:55，每 5 分钟抓）
+    # 与盘后（15:55-23:55，每 15 分钟补抓），三者串行衔接、互不并发，其余时段秒退。
     - cron: '*/5 * * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受交易时段限制；
   # 传 loop=1 时按定时任务方式持续运行至收盘
@@ -46,6 +47,13 @@ jobs:
             dow=$(TZ=Asia/Shanghai date +%u)
             hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
             [ "$dow" -le 5 ] && [ "$hm" -ge 800 ] && [ "$hm" -le 1555 ]
+          }
+          # 盘前窗口：交易日 06:00-08:00，每 15 分钟抓一次最新快照
+          in_premarket() {
+            local dow hm
+            dow=$(TZ=Asia/Shanghai date +%u)
+            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
+            [ "$dow" -le 5 ] && [ "$hm" -ge 600 ] && [ "$hm" -lt 800 ]
           }
           # 盘后窗口：交易日 15:55-23:55，开盘啦会陆续补齐涨停原因/概念等复盘数据
           in_afterhours() {
@@ -110,22 +118,43 @@ jobs:
             fi
             exit 0
           fi
-          # 交易时段：交易日 06:00 起接单（06:00-08:00 等到开盘），15:55 后退出
-          dow=$(TZ=Asia/Shanghai date +%u)
-          hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
-          if [ "$dow" -gt 5 ] || [ "$hm" -lt 600 ] || [ "$hm" -gt 1555 ]; then
-            echo "非交易时段，无需抓取"
-            exit 0
-          fi
-          # 盘前唤醒（因 GitHub cron 常延迟数十分钟，提前等待以保 08:00 准时开抓）
-          guard=0
-          while ! in_window && [ "$guard" -lt 250 ]; do
-            sleep 30
-            guard=$((guard + 1))
-          done
-          if ! in_window; then
-            echo "未到交易时段，退出"
-            exit 0
+          # 盘前窗口：每 15 分钟抓一次，抓完即退；仅临近开盘（07:45 后）的唤醒继续等待并衔接盘中循环。
+          # 这样盘前 15 分钟抓取不会与盘中 5 分钟循环并发，也不会堆积大量等待中的 run
+          if in_premarket; then
+            age=$(last_u_age)
+            if [ "$age" -ge 900 ]; then
+              echo "盘前抓取，距上次快照 ${age}s"
+              fetch_once
+            else
+              echo "盘前距上次快照 ${age}s，未满 15 分钟，跳过"
+            fi
+            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
+            if [ "$hm" -lt 745 ]; then
+              exit 0
+            fi
+            # 临近开盘：等到 08:00 后接力盘中 5 分钟循环（因 GitHub cron 常延迟，保开盘准时开抓）
+            guard=0
+            while ! in_window && [ "$guard" -lt 40 ]; do
+              sleep 30
+              guard=$((guard + 1))
+            done
+            if ! in_window; then
+              echo "未到交易时段，退出"
+              exit 0
+            fi
+          else
+            dow=$(TZ=Asia/Shanghai date +%u)
+            hm=$((10#$(TZ=Asia/Shanghai date +%H%M)))
+            if [ "$dow" -gt 5 ] || [ "$hm" -lt 600 ] || [ "$hm" -gt 1555 ]; then
+              echo "非交易时段，无需抓取"
+              exit 0
+            fi
+            # 盘中唤醒时若已有循环刚抓过（4 分钟内），说明另一个 run 正在跑 5 分钟循环，直接退出防并发
+            age=$(last_u_age)
+            if [ "$age" -lt 240 ]; then
+              echo "盘中循环已在进行，距上次快照 ${age}s，跳过本次唤醒"
+              exit 0
+            fi
           fi
           # 交易时段内每 5 分钟抓取一次，直到收盘；单 run 到 6 小时上限后由 pending 的 run 接力，
           # 避免反复依赖可能延迟数十分钟的 GitHub cron
