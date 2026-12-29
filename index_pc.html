@@ -47,17 +47,15 @@ h1{font-size:26px;font-weight:800;letter-spacing:.5px}
 .inner2{display:grid;grid-template-columns:1fr 1fr;align-items:start}
 .inner2 .tw:first-child{border-right:1px solid var(--bd)}
 .panel{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:14px;overflow:hidden}
-.ph{display:flex;align-items:center;gap:9px;padding:12px 16px;background:var(--card2);border-bottom:1px solid var(--bd)}
+.ph{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:12px 16px;background:var(--card2);border-bottom:1px solid var(--bd)}
 .ph h2{font-size:15px;font-weight:700;white-space:nowrap}
+.ph .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1;min-width:0;font-size:12.5px}
+.ph .top .tt{color:var(--tx);font-weight:700;white-space:nowrap}
+.ph .top .it{color:var(--mut);white-space:nowrap}
+.ph .top .it b{color:var(--up);font-weight:700}
+.ph .top.dn .it b{color:var(--dn)}
+.ph .top.zb .it b{color:var(--acc2)}
 .ph .cnt{margin-left:auto;color:var(--mut);font-size:12px;background:var(--bg);border-radius:12px;padding:2px 10px;white-space:nowrap}
-.phant{display:flex;flex-wrap:wrap;gap:6px 14px;padding:11px 16px;background:rgba(76,154,255,.05);border-bottom:1px solid var(--bd);font-size:13px}
-.phant .tt{color:var(--tx);font-weight:700}
-.phant .it{color:var(--mut)}
-.phant .it b{color:var(--up);font-weight:700}
-.phant.concept{background:rgba(255,176,46,.05)}
-.phant.concept .it b{color:var(--up)}
-.phant.concept.dn .it b{color:var(--dn)}
-.phant.concept.zb .it b{color:var(--acc2)}
 .tw{width:100%;overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th{color:var(--mut);font-weight:600;text-align:left;padding:10px 12px;font-size:12px;border-bottom:1px solid var(--bd);white-space:nowrap}
@@ -114,7 +112,7 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .ph{padding:10px 12px}
   .ph h2{font-size:14px}
   .ph .cnt{font-size:10px;padding:1px 8px}
-  .phant{padding:9px 12px;font-size:11.5px;gap:4px 10px}
+  .ph .top{font-size:11px;gap:2px 6px}
   table{font-size:11.5px}
   th{padding:6px 5px;font-size:10.5px}
   td{padding:6px 5px}
@@ -143,10 +141,12 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .inner2{grid-template-columns:1fr 1fr}
   .inner2 .tw:first-child{border-right:1px solid var(--bd)}
   .panel{border-radius:9px;margin-bottom:8px}
-  .ph{padding:7px 6px;gap:4px}
-  .ph h2{font-size:12px}
+  .ph{padding:7px 6px;gap:3px;flex-wrap:nowrap;overflow:hidden}
+  .ph h2{font-size:11.5px}
   .ph .cnt{font-size:8px;padding:0 5px}
-  .phant{padding:6px 6px;font-size:10px;gap:2px 6px}
+  .ph .top{font-size:9px;gap:1px 4px;flex-wrap:nowrap;overflow:hidden}
+  .ph .top .tt{display:none}
+  .ph .top .it:nth-child(n+4){display:none}
   table{font-size:9px}
   th{padding:4px 6px;font-size:8.5px;white-space:nowrap;line-height:1.15}
   td{padding:4px 6px;white-space:nowrap;line-height:1.2}
@@ -227,16 +227,14 @@ footer{max-width:1500px;margin:10px auto 0;padding:0 22px;font-size:10px;color:v
   </div>
 </div>
 <div class="panel">
-  <div class="phant concept" id="conceptTop"><span class="tt">涨停原因Top：</span><span class="it">加载中…</span></div>
-  <div class="ph"><h2>连板股票</h2><span class="cnt" id="lianCnt">--</span></div>
+  <div class="ph"><h2>连板股票</h2><span class="top" id="conceptTop"><span class="tt">涨停原因Top：</span><span class="it">加载中…</span></span><span class="cnt" id="lianCnt">--</span></div>
   <div class="tw"><table class="t-lian">
     <thead><tr><th>名称</th><th>代码</th><th>首封</th><th style="text-align:center">炸板</th><th>涨停原因</th><th style="text-align:right">成交额</th><th style="text-align:right">主力净额</th><th style="text-align:right">封单</th></tr></thead>
     <tbody id="lianBody"></tbody>
   </table></div>
 </div>
 <div class="panel">
-  <div class="ph"><h2>跌停股票</h2><span class="cnt" id="dtCnt">--</span></div>
-  <div class="phant concept dn" id="dtConceptTop"><span class="tt">跌停概念Top：</span><span class="it">加载中…</span></div>
+  <div class="ph"><h2>跌停股票</h2><span class="top dn" id="dtConceptTop"><span class="tt">跌停概念Top：</span><span class="it">加载中…</span></span><span class="cnt" id="dtCnt">--</span></div>
   <div class="inner2">
     <div class="tw"><table class="t-dt">
       <thead><tr><th>名称</th><th>代码</th><th>封跌停时间</th><th>行业</th><th style="text-align:right">封单</th></tr></thead>
@@ -249,8 +247,7 @@ footer{max-width:1500px;margin:10px auto 0;padding:0 22px;font-size:10px;color:v
   </div>
 </div>
 <div class="panel">
-  <div class="ph"><h2>首板明细</h2><span class="cnt" id="fbCnt">--</span></div>
-  <div class="phant" id="indTop"></div>
+  <div class="ph"><h2>首板明细</h2><span class="top" id="indTop"></span><span class="cnt" id="fbCnt">--</span></div>
   <div class="inner2">
     <div class="tw"><table class="t-fb">
       <thead><tr><th>名称</th><th>代码</th><th>封板时间</th><th style="text-align:center">炸板</th><th>涨停原因</th><th style="text-align:right">封单</th></tr></thead>
@@ -263,8 +260,7 @@ footer{max-width:1500px;margin:10px auto 0;padding:0 22px;font-size:10px;color:v
   </div>
 </div>
 <div class="panel">
-  <div class="ph"><h2>炸板列表</h2><span class="cnt" id="zbCnt">--</span></div>
-  <div class="phant concept zb" id="zbConceptTop"><span class="tt">炸板概念Top：</span><span class="it">加载中…</span></div>
+  <div class="ph"><h2>炸板列表</h2><span class="top zb" id="zbConceptTop"><span class="tt">炸板概念Top：</span><span class="it">加载中…</span></span><span class="cnt" id="zbCnt">--</span></div>
   <div class="inner2">
     <div class="tw"><table class="t-zb">
       <thead><tr><th>名称</th><th>代码</th><th>封板时间</th><th style="text-align:right">涨跌幅</th><th>行业</th></tr></thead>
