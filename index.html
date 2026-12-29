@@ -286,10 +286,10 @@ function fmtFund(v){if(v==null)return'--';return v>=1e8?(v/1e8).toFixed(2)+'亿'
 function fmtNet(v){if(v==null)return'--';const a=Math.abs(v);return (v>0?'+':v<0?'-':'')+(a>=1e8?(a/1e8).toFixed(2)+'亿':Math.round(a/1e4)+'万')}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function board(c){if(/^(920|8|4)/.test(c))return'30cm';if(/^(300|301|688|689)/.test(c))return'20cm';return''}
-function activeWindow(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return 0;const hm=n.getUTCHours()*100+n.getUTCMinutes();if(hm>=800&&hm<=1555)return 300000;if(hm>=1600&&hm<=2200)return 900000;return 0}
+function activeWindow(){const n=bjNow(),dow=n.getUTCDay();if(dow===0||dow===6)return 0;const hm=n.getUTCHours()*100+n.getUTCMinutes();if(hm>=815&&hm<915)return 900000;if(hm>=915&&hm<1515)return 300000;if(hm>=1615&&hm<=1815)return 900000;return 0}
 function note(t){$('msg').textContent=t;$('msg').hidden=false}
 function pat(){try{return localStorage.getItem('zdzb_pat')||''}catch(e){return ''}}
-function updateStatus(){const on=activeWindow()===300000;document.querySelector('.live-dot').classList.toggle('off',!on)}
+function updateStatus(){const on=activeWindow()>0;document.querySelector('.live-dot').classList.toggle('off',!on)}
 function renderMkt(m){m=m||{};
 $('mkTitle').textContent=(m.scope||'全市场')+'涨跌家数';
 $('mkUp').textContent=m.up==null?'--':m.up;
@@ -343,7 +343,7 @@ const b=$('refreshBtn');b.classList.add('loading');b.textContent='刷新中';
 fetch('zdzb_latest.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(j){
 if(!j||!j.zt||!j.zt.pool)throw new Error('数据格式异常');
 curU=j.u;LAST=j;if(!$('daySel').value){render(j);$('clock').textContent='快照 '+j.u}loadArchive();if(!manual)$('msg').hidden=true;
-}).catch(function(e){if(manual)note('刷新失败：'+e.message+'，已保留上次数据')}).then(function(){busy=false;b.classList.remove('loading');b.textContent='刷新';next=Date.now()+(activeWindow()||300000);updateStatus()});
+}).catch(function(e){if(manual)note('刷新失败：'+e.message+'，已保留上次数据')}).then(function(){busy=false;b.classList.remove('loading');b.textContent='刷新';next=Date.now()+(activeWindow()||0);updateStatus()});
 }
 function poll(){
 var n=0,old=curU;clearInterval(polling);
@@ -381,7 +381,7 @@ if(ms&&left<=0&&!busy){next=Date.now()+ms;load(false);}
 var now=Date.now();
 if(ms===300000&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
 }
-load(false);next=Date.now()+(activeWindow()||300000);tick();setInterval(tick,1000);
+load(false);next=Date.now()+(activeWindow()||0);tick();setInterval(tick,1000);
 </script>
 </body>
 </html>
