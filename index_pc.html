@@ -379,7 +379,7 @@ var left=Math.max(0,next-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%
 $('hint').textContent=('0'+m).slice(-2)+':'+('0'+s).slice(-2)+' 后自动刷新';
 if(ms&&left<=0&&!busy){next=Date.now()+ms;load(false);}
 var now=Date.now();
-if(ms===300000&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>360000&&now-lastAuto>300000&&!busy&&pat()){lastAuto=now;dispatch();}}
+if(ms===300000&&now-lastChk>30000){lastChk=now;var age=curU?(bjNow().getTime()-uUtc(curU)):0;if(age>330000&&now-lastAuto>180000&&!busy&&pat()){lastAuto=now;dispatch();}}
 }
 load(false);next=Date.now()+(activeWindow()||0);tick();setInterval(tick,1000);
 </script>

@@ -2,11 +2,11 @@ name: 更新涨跌炸板快照
 
 on:
   schedule:
-    # UTC 周一到周五 00:00-10:55 每 5 分钟唤醒（对应北京同一天 08:00-18:55）；
-    # 脚本按快照年龄判断抓或不抓：交易日 08:15-09:15 与 16:15-18:15 每 15 分钟，
-    # 09:15-15:15 每 5 分钟，其余时段秒退；手动触发随时可抓。
-    # 每次唤醒即抓即退，不使用长循环，避免占用并发组导致后续定时触发被排队/取消。
-    - cron: '*/5 0-10 * * 1-5'
+    # UTC 周一到周五 00:00-10:55 每 2 分钟唤醒（对应北京同一天 08:00-18:55）；
+    # 高频唤醒只用于抗 GitHub cron 延迟/漏触发，实际抓取频率由快照年龄门槛控制：
+    # 交易日 08:15-09:15 与 16:15-18:15 每 15 分钟，09:15-15:15 每 5 分钟，其余秒退；
+    # 手动触发随时可抓。每次唤醒即抓即退，不使用长循环占用并发组。
+    - cron: '*/2 0-10 * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受间隔限制
   workflow_dispatch:
 
@@ -73,8 +73,18 @@ jobs:
           PY
           }
           fetch_once() {
-            if ! python3 fetch_zdzb.py zdzb_latest.json; then
-              echo "抓取失败，保留旧快照"
+            # 单次抓取硬超时 150s，失败后 45s 内重试一次，避免网络抖动漏抓或挂死拖满 job 上限
+            local ok=0 attempt
+            for attempt in 1 2; do
+              if timeout 150 python3 fetch_zdzb.py zdzb_latest.json; then
+                ok=1
+                break
+              fi
+              echo "第 ${attempt} 次抓取失败，保留旧快照"
+              [ "$attempt" -eq 1 ] && sleep 45
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "连续两次抓取失败，等待下一轮自动补抓"
               return 0
             fi
             git add zdzb_latest.json archive.json
