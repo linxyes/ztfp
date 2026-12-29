@@ -19,7 +19,10 @@ NON_CONCEPT = re.compile(
     r'板块$|昨日|连板|涨停|龙虎榜|基金增仓|基金减仓|机构重仓|机构减仓|QFII|融资融券|沪股通|深股通|'
     r'富时罗素|标准普尔|MSCI|中报|年报|季报|预增|预减|预盈|预亏|扭亏|增持|减持|回购|解禁|复牌|'
     r'高送转|分红|久不分红|低价股|高价股|微盘股|小盘股|大盘股|中盘股|超跌|新高|新低|热股|趋势股|'
-    r'题材股|成长|价值|绩优|亏损|ST|昨日高振幅|连续|疑似|计划|重仓|减仓|含一字|标准普尔|富时|罗素', re.I)
+    r'题材股|成长|价值|绩优|亏损|ST|昨日高振幅|连续|疑似|计划|重仓|减仓|含一字|标准普尔|富时|罗素|'
+    r'破发|破净|破增发价|低市净率|低市盈率|低估值|股权分散|股权集中|'
+    r'风险提示|风险警示|退市|停牌|立案|处罚|问询|'
+    r'深成\d+|上证\d+|沪深300|创业板综|科创\d+|北证\d+|成分股', re.I)
 ZT_KEYS = ('c', 'n', 'lbc', 'fbt', 'lbt', 'fund', 'hybk', 'zbc', 'zdp', 'amount', 'zljlr')
 
 
@@ -74,16 +77,16 @@ def concepts(code):
         return []
 
 
-def concept_top(first):
-    """首板个股所属概念统计 Top8（开盘啦涨停原因不可用时的备源）"""
+def concept_top(items, limit=8):
+    """个股所属概念统计 Top（涨停原因备源，以及跌停/炸板概念 Top）"""
     cnt = {}
-    codes = [x['c'] for x in first if x.get('c')][:60]
+    codes = [x['c'] for x in (items or []) if x.get('c')][:60]
     with ThreadPoolExecutor(max_workers=12) as ex:
         futs = {ex.submit(concepts, c): c for c in codes}
         for f in as_completed(futs):
             for name in f.result():
                 cnt[name] = cnt.get(name, 0) + 1
-    return [[k, v] for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])[:8]]
+    return [[k, v] for k, v in sorted(cnt.items(), key=lambda kv: -kv[1])[:limit]]
 
 
 # ---------- 开盘啦接口（免登录移动端接口，仅低频按需调用） ----------
@@ -816,6 +819,8 @@ def sync_archive(data, archive_path, quotes=None):
         'zb': [[x['c'], x['n'], x.get('fbt'), x.get('hybk', ''), x.get('zbc'), x.get('zdp')] for x in zb],
         'concept': data.get('concept_top') or [],
         'ct_src': 'kpl' if data.get('concept_src') == 'kpl' else 'em',
+        'dt_concept': data.get('dt_concept_top') or [],
+        'zb_concept': data.get('zb_concept_top') or [],
         'up': mkt.get('up'), 'down': mkt.get('down'), 'flat': mkt.get('flat'),
         'amt': mkt.get('amt'), 'sh': mkt.get('sh'), 'sz': mkt.get('sz'), 'bj': mkt.get('bj'),
         'scope': mkt.get('scope'), 'ut': mkt.get('ut'),
@@ -917,13 +922,19 @@ def main(out):
     dt_tc = mkt.pop('kpl_dt', None) or dt.get('tc', 0)
     zb_tc = mkt.pop('kpl_zb', None) or zb.get('tc', 0)
     apply_pred(mkt, qdate, old)
+    dt_pool = slim(dt.get('pool'))
+    zb_out = slim(zb_pool) if zb_pool else slim(zb.get('pool'))
+    # 跌停/炸板概念 Top：统一取东财个股所属概念（与涨停备源同口径）
+    dt_ct = concept_top(dt_pool, 5)
+    zb_ct = concept_top(zb_out, 5)
     data = {
         'u': now_str(), 'td': qdate, 'mkt': mkt,
         'zt': {'tc': zt_tc, 'qdate': zt.get('qdate', qdate),
                'pool': slim(zt_pool) if zt_pool else slim(zt.get('pool'))},
-        'dt': {'tc': dt_tc, 'pool': slim(dt.get('pool'))},
-        'zb': {'tc': zb_tc, 'pool': slim(zb_pool) if zb_pool else slim(zb.get('pool'))},
+        'dt': {'tc': dt_tc, 'pool': dt_pool},
+        'zb': {'tc': zb_tc, 'pool': zb_out},
         'concept_top': ct, 'concept_src': ct_src,
+        'dt_concept_top': dt_ct, 'zb_concept_top': zb_ct,
     }
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
@@ -931,6 +942,7 @@ def main(out):
     print('saved', out, '%.1fs' % (time.time() - t0),
           'u', data['u'], 'td', qdate, 'zt', data['zt']['tc'],
           'dt', data['dt']['tc'], 'zb', data['zb']['tc'], '涨停原因Top', len(ct),
+          '跌停概念Top', dt_ct[:3], '炸板概念Top', zb_ct[:3],
           '涨跌', mkt['up'], mkt['down'], mkt['scope'], '成交', mkt['amt'],
           '预测', mkt.get('pred'), mkt.get('pred_method'))
     return True
