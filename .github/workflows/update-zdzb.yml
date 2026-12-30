@@ -2,11 +2,12 @@ name: 更新涨跌炸板快照
 
 on:
   schedule:
-    # UTC 周一到周五 00:00-10:55 每 2 分钟唤醒（对应北京同一天 08:00-18:55）；
-    # 高频唤醒只用于抗 GitHub cron 延迟/漏触发，实际抓取频率由快照年龄门槛控制：
-    # 交易日 08:15-09:15 与 16:15-18:15 每 15 分钟，09:15-15:15 每 5 分钟，其余秒退；
-    # 手动触发随时可抓。每次唤醒即抓即退，不使用长循环占用并发组。
-    - cron: '*/2 0-10 * * 1-5'
+    # UTC 工作日锚点 + 每 15 分钟冗余唤醒（北京 08:15-15:45 / 16:00-18:45）；
+    # 命中后进入自持长循环直到本段窗口结束，抗 GitHub cron 延迟/漏触发：
+    # 交易日 08:15-09:15 与 16:15-18:15 每 15 分钟，09:15-15:15 每 5 分钟。
+    - cron: '15,30,45 0 * * 1-5'
+    - cron: '*/15 1-7 * * 1-5'
+    - cron: '0,15,30,45 8-10 * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受间隔限制
   # 外部巡检传 mode=schedule_check 时按档位间隔门槛判断，避免 3 分钟巡检过密
   workflow_dispatch:
@@ -21,13 +22,13 @@ permissions:
 
 # 定时与手动分开排队，手动抓取不必等定时任务结束
 concurrency:
-  group: zdzb-fetch-${{ github.event_name }}
+  group: zdzb-fetch
   cancel-in-progress: false
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,8 +92,8 @@ jobs:
               [ "$attempt" -eq 1 ] && sleep 45
             done
             if [ "$ok" -ne 1 ]; then
-              echo "连续两次抓取失败，等待下一轮自动补抓"
-              return 0
+              echo "连续两次抓取失败，45s 后重试"
+              return 1
             fi
             git add zdzb_latest.json archive.json
             git diff --staged --quiet && return 0
@@ -103,14 +104,15 @@ jobs:
                 git rebase --abort 2>/dev/null || true
                 git reset -q --hard origin/main
                 echo "快照冲突，放弃本次等下一轮"
-                return 0
+                return 1
               fi
               if git push -q origin HEAD:main; then
                 return 0
               fi
               sleep 3
             done
-            echo "推送失败，等待下一轮重试"
+            echo "推送失败，45s 后重试"
+            return 1
           }
           # 手动触发：页面刷新立即抓；外部巡检（mode=schedule_check）按档位间隔门槛判断
           if [ "$EVENT" = "workflow_dispatch" ]; then
@@ -128,18 +130,39 @@ jobs:
               echo "巡检触发：距上次快照 ${age}s，达到 ${gap}s，开始抓取"
             fi
             fetch_once
+            exit $?
+          fi
+          # 定时触发：进入自持长循环，按档位持续抓取直到本段窗口结束（抗 GitHub cron 漏触）
+          HM0=$((10#$(TZ=Asia/Shanghai date +%H%M)))
+          if [ "$HM0" -ge 815 ] && [ "$HM0" -lt 1355 ]; then
+            WIN_END=$(TZ=Asia/Shanghai date -d "today 13:55:00" +%s)
+          elif [ "$HM0" -ge 1355 ] && [ "$HM0" -le 1515 ]; then
+            WIN_END=$(TZ=Asia/Shanghai date -d "today 15:15:59" +%s)
+          elif [ "$HM0" -ge 1615 ] && [ "$HM0" -le 1815 ]; then
+            WIN_END=$(TZ=Asia/Shanghai date -d "today 18:15:59" +%s)
+          else
+            echo "[$(ts)] 非抓取时段，跳过"
             exit 0
           fi
-          # 定时触发：按当前时段间隔判断，满间隔才抓；非抓取时段秒退
-          gap=$(gap_seconds)
-          if [ "$gap" -eq 0 ]; then
-            echo "非抓取时段，跳过"
-            exit 0
-          fi
-          age=$(last_u_age)
-          if [ "$age" -lt "$gap" ]; then
-            echo "距上次快照 ${age}s，未满 ${gap}s，跳过"
-            exit 0
-          fi
-          echo "距上次快照 ${age}s，达到 ${gap}s 间隔，开始抓取"
-          fetch_once
+          HARD_END=$(( $(date +%s) + 340 * 60 ))
+          [ "$WIN_END" -gt "$HARD_END" ] && WIN_END=$HARD_END
+          echo "[$(ts)] 长循环开始，窗口截止 $(TZ=Asia/Shanghai date -d @"$WIN_END" '+%H:%M:%S')"
+          while [ "$(date +%s)" -lt "$WIN_END" ]; do
+            T0=$(date +%s)
+            gap=$(gap_seconds)
+            if [ "$gap" -eq 0 ]; then
+              sleep 60
+              continue
+            fi
+            age=$(last_u_age)
+            if [ "$age" -lt "$gap" ]; then
+              S=$(( gap - age ))
+            else
+              echo "[$(ts)] 快照年龄 ${age}s >= ${gap}s，开始抓取"
+              if fetch_once; then S=$(( gap - ( $(date +%s) - T0 ) )); else S=45; fi
+            fi
+            [ "$S" -gt 60 ] && S=60
+            [ "$S" -lt 1 ] && S=1
+            sleep "$S"
+          done
+          echo "[$(ts)] 长循环结束"
