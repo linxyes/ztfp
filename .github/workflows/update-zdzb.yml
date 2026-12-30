@@ -9,7 +9,7 @@ on:
     - cron: '*/15 1-7 * * 1-5'
     - cron: '0,15,30,45 8-10 * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受间隔限制
-  # 外部巡检传 mode=schedule_check 时按档位间隔门槛判断，避免 3 分钟巡检过密
+  # 外部巡检传 mode=schedule_check 时按档位间隔门槛判断，避免 2 分钟巡检过密
   workflow_dispatch:
     inputs:
       mode:
@@ -54,9 +54,9 @@ jobs:
             elif [ "$hm" -ge 815 ] && [ "$hm" -lt 915 ]; then
               echo 900
             elif [ "$hm" -ge 930 ] && [ "$hm" -lt 1130 ]; then
-              echo 240
+              echo 180
             elif [ "$hm" -ge 1300 ] && [ "$hm" -le 1500 ]; then
-              echo 240
+              echo 180
             elif [ "$hm" -ge 915 ] && [ "$hm" -lt 1515 ]; then
               echo 300
             elif [ "$hm" -ge 1615 ] && [ "$hm" -le 1815 ]; then
