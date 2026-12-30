@@ -8,7 +8,13 @@ on:
     # 手动触发随时可抓。每次唤醒即抓即退，不使用长循环占用并发组。
     - cron: '*/2 0-10 * * 1-5'
   # 手动抓取：页面刷新按钮触发，立即抓一次，不受间隔限制
+  # 外部巡检传 mode=schedule_check 时按档位间隔门槛判断，避免 3 分钟巡检过密
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "外部巡检填 schedule_check 走间隔门槛，留空立即抓取"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -32,6 +38,7 @@ jobs:
       - name: 抓取快照
         env:
           EVENT: ${{ github.event_name }}
+          MODE: ${{ github.event.inputs.mode || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -105,8 +112,21 @@ jobs:
             done
             echo "推送失败，等待下一轮重试"
           }
-          # 手动触发：立即抓一次
+          # 手动触发：页面刷新立即抓；外部巡检（mode=schedule_check）按档位间隔门槛判断
           if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$MODE" = "schedule_check" ]; then
+              gap=$(gap_seconds)
+              if [ "$gap" -eq 0 ]; then
+                echo "非抓取时段，跳过"
+                exit 0
+              fi
+              age=$(last_u_age)
+              if [ "$age" -lt "$gap" ]; then
+                echo "距上次快照 ${age}s，未满 ${gap}s，跳过"
+                exit 0
+              fi
+              echo "巡检触发：距上次快照 ${age}s，达到 ${gap}s，开始抓取"
+            fi
             fetch_once
             exit 0
           fi
