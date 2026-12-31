@@ -33,7 +33,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:.5px}
 .kpi .dt{color:var(--up);font-size:12px;font-weight:700;margin-left:3px}
 .kpi .big{font-size:42px;font-weight:800;letter-spacing:-1.5px;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.15}
 .kpi .big .slash{color:var(--bd);margin:0 8px;font-weight:400}
-.kpi .big .a{color:var(--up)} .kpi.k2 .big .a{color:var(--dn)} .kpi.k3 .big .a{color:var(--acc)}
+.kpi .big .a{color:var(--up)} .kpi.k2 .big .a{color:var(--dn)} .kpi .big .yoy{font-size:12px;font-weight:600;color:var(--mut);margin-left:3px;letter-spacing:0} .kpi.k3 .big .a{color:var(--acc)}
 .kpi .sub{color:var(--mut);font-size:12px;margin-top:5px}
 .mkt{display:grid;grid-template-columns:1fr 1.65fr;gap:14px;margin-bottom:14px}
 .mi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:13px 16px}
@@ -100,7 +100,7 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .kpi .lb{font-size:11px}
   .kpi .dt{font-size:10px}
   .kpi .big{font-size:28px;margin-top:3px;letter-spacing:-1px}
-  .kpi .sub{font-size:10px;margin-top:3px}
+  .kpi .sub{font-size:10px;margin-top:3px} .kpi .big .yoy{font-size:9px;margin-left:1px}
   .mkt{gap:8px;margin-bottom:12px}
   .mi{padding:9px 12px;border-radius:10px}
   .mi .ml{font-size:11px}
@@ -202,8 +202,8 @@ footer{max-width:1500px;margin:10px auto 0;padding:0 22px;font-size:10px;color:v
     <div class="sub" id="k1sub">--</div>
   </div>
   <div class="kpi k2">
-    <div class="lb">跌停/炸板 <span class="dt" id="k2dt"></span></div>
-    <div class="big"><span class="a" id="k2a">--</span><span class="slash">/</span><span id="k2b">--</span></div>
+    <div class="lb">炸板/跌停 <span class="dt" id="k2dt"></span></div>
+    <div class="big"><span id="k2a">--</span><span class="slash">/</span><span class="a" id="k2b">--</span></div>
     <div class="sub" id="k2sub">--</div>
   </div>
   <div class="kpi k3">
@@ -301,7 +301,7 @@ var pe=$('mkPred');
 if(pe){if(m.pred!=null){var v0=m.pred.toFixed(0)+' 亿';var pct=m.pred_pct!=null?m.pred_pct.toFixed(2)+'%':'';var dif=m.pred_diff!=null?(m.pred_diff>=0?'增量 ':'缩量 ')+Math.abs(m.pred_diff).toFixed(0)+' 亿':(m.pred_pct!=null?(m.pred_pct>=0?'放量':'缩量'):'');var ex=[pct,dif].filter(Boolean).join(' , ');var cls=m.pred_pct==null?'':(m.pred_pct>=0?'pu':'pd');pe.className='ms';pe.innerHTML='预测量能<span class="'+cls+'">'+v0+(ex?' ( '+ex+' )':'')+'</span>';var nt='';if(m.pred_method==='kpl'){nt='开盘啦官方预测量能'+(m.pred_slot?' · 截至 '+m.pred_slot:'');}else if(m.pred_anchor!=null){nt='早盘前 1 小时锚定 '+m.pred_anchor.toFixed(0)+' 亿 · 实时形态 '+m.pred_shape.toFixed(0)+' 亿'+(m.pred_w!=null?' · 锚定权重 '+Math.round(m.pred_w*100)+'%':'');}else if(m.pred_shape!=null){nt='按历史分时形态外推 · 基准 '+m.pred_shape.toFixed(0)+' 亿';}pe.title=nt;}else{pe.textContent='预测量能 开盘后更新';pe.className='ms';pe.title='';}}}
 function renderCT(id,top){var el=$(id);if(!el)return;el.innerHTML=(top||[]).length?top.map(function(x){return '<span class="it">'+esc(x[0])+' <b>'+x[1]+'</b></span>'}).join(''):'<span class="it">暂无概念数据</span>'}
 function render(d){renderMkt(d.mkt);const zt=d.zt,dt=d.dt,zb=d.zb,date=d.td,md=mmdd(date);const rc={};zt.pool.forEach(x=>{if(x.hybk)rc[x.hybk]=(rc[x.hybk]||0)+1});const R=x=>x.hybk?esc(x.hybk)+(rc[x.hybk]?'<i class="rn">('+rc[x.hybk]+')</i>':''):'';const first=zt.pool.filter(x=>x.lbc===1);const lian=zt.pool.filter(x=>x.lbc>=2).sort((a,b)=>b.lbc-a.lbc||a.fbt-b.fbt);const dtList=[...dt.pool].sort((a,b)=>b.fund-a.fund);const zbList=[...zb.pool].sort((a,b)=>b.fbt-a.fbt);const c2030=first.filter(x=>board(x.c));const c20=c2030.filter(x=>board(x.c)==='20cm').length;const c30=c2030.filter(x=>board(x.c)==='30cm').length;const mx=c2030.length?c2030.reduce((a,b)=>b.fund>a.fund?b:a):null;
-$('tradeDay').textContent=fullDate(date);['k1dt','k2dt','k3dt'].forEach(id=>document.getElementById(id).textContent='·'+md);$('k1a').textContent=first.length;$('k1b').textContent=zt.tc;$('k1sub').textContent='首板占 '+(zt.tc?Math.round(first.length/zt.tc*100):0)+'% · 连板 '+lian.length+' 家';$('k2a').textContent=dt.tc;$('k2b').textContent=zb.tc;$('k2sub').textContent='封板率 '+(zt.tc+zb.tc?Math.round(zt.tc/(zt.tc+zb.tc)*100):0)+'% · 炸板 '+zb.tc+' 家';$('k3a').textContent=c2030.length;$('k3b').textContent=mx?fmtFund(mx.fund):'--';$('k3sub').textContent='20cm '+c20+' · 30cm '+c30+(mx?' · 最大封单 '+mx.n:'');
+$('tradeDay').textContent=fullDate(date);['k1dt','k2dt','k3dt'].forEach(id=>document.getElementById(id).textContent='·'+md);$('k1a').textContent=first.length;$('k1b').textContent=zt.tc;$('k1sub').textContent='首板占 '+(zt.tc?Math.round(first.length/zt.tc*100):0)+'% · 连板 '+lian.length+' 家';$('k2a').textContent=zb.tc;$('k2b').textContent=dt.tc;$('k2sub').textContent='封板率 '+(zt.tc+zb.tc?Math.round(zt.tc/(zt.tc+zb.tc)*100):0)+'%';$('k3a').textContent=c2030.length;$('k3b').textContent=mx?fmtFund(mx.fund):'--';$('k3sub').textContent='20cm '+c20+' · 30cm '+c30+(mx?' · 最大封单 '+mx.n:'');
 $('lianCnt').textContent=lian.length+' 只';$('lianBody').innerHTML=lian.length?lian.map(x=>'<tr><td class="nm"><span class="lb lb'+x.lbc+'">'+x.lbc+'板</span>'+esc(x.n)+'</td><td class="code">'+esc(x.c)+'</td><td class="tm">'+fmtTime(x.fbt)+(x.zbc?'<sup class="zbs">'+x.zbc+'</sup>':'')+'</td><td class="zbc">'+(x.zbc||0)+'</td><td class="ind">'+R(x)+'</td><td class="amt">'+fmtFund(x.amount)+'</td><td class="zjl'+(x.zljlr>0?' up':x.zljlr<0?' dn':'')+'">'+fmtNet(x.zljlr)+'</td><td class="fd">'+fmtFund(x.fund)+'</td></tr>').join(''):'<tr><td colspan="8" class="empty">无连板个股</td></tr>';
 $('dtCnt').textContent=dt.tc+' 只 · 封单降序';const dtRows=dtList.map(x=>'<tr><td class="nm">'+esc(x.n)+'</td><td class="code">'+esc(x.c)+'</td><td class="tm">'+fmtTime(x.lbt)+'</td><td class="ind">'+esc(x.hybk)+'</td><td class="fd">'+fmtFund(x.fund)+'</td></tr>');const dmid=Math.ceil(dtRows.length/2);$('dtBody1').innerHTML=dtRows.slice(0,dmid).join('')||'<tr><td colspan="5" class="empty">无跌停个股</td></tr>';$('dtBody2').innerHTML=dtRows.slice(dmid).join('');
 const fb=[...first].sort((a,b)=>b.fbt-a.fbt);const cnt={};fb.forEach(x=>cnt[x.hybk]=(cnt[x.hybk]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);$('fbCnt').textContent=fb.length+' 只 · 封板时间降序';$('indTop').innerHTML=top.length?top.map(([k,v])=>'<span class="it">'+esc(k)+' <b>'+v+'</b></span>').join(''):'<span class="it">暂无概念数据</span>';const fbRows=fb.map(x=>{const b=board(x.c);const tag=b?'<span class="bt'+(b==='30cm'?' c30':'')+'">'+b+'</span>':'';return '<tr><td class="nm">'+esc(x.n)+tag+'</td><td class="code">'+esc(x.c)+'</td><td class="tm">'+fmtTime(x.fbt)+(x.zbc?'<sup class="zbs">'+x.zbc+'</sup>':'')+'</td><td class="zbc">'+(x.zbc||0)+'</td><td class="ind">'+R(x)+'</td><td class="fd">'+fmtFund(x.fund)+'</td></tr>'});const fmid=Math.ceil(fbRows.length/2);$('fbBody1').innerHTML=fbRows.slice(0,fmid).join('')||'<tr><td colspan="6" class="empty">无首板个股</td></tr>';$('fbBody2').innerHTML=fbRows.slice(fmid).join('');renderCT('conceptTop',d.concept_top);renderCT('dtConceptTop',d.dt_concept_top);renderCT('zbConceptTop',d.zb_concept_top);
@@ -333,9 +333,20 @@ function fillDays(){var sel=$('daySel'),prev=sel.value,days=Object.keys(ARC).sor
 sel.innerHTML='<option value="">当前快照</option>'+days.map(function(k){return '<option value="'+k+'">'+mmdd(k)+' 收盘快照</option>'}).join('');
 sel.value=(prev&&ARC[prev])?prev:''}
 function showDay(key){var sel=$('daySel');if(sel)sel.value=key||'';
-if(!key||!ARC[key]){if(LAST){render(LAST);renderReview(ARC,LAST);$('clock').textContent='快照 '+LAST.u}return}
-var snap=arcToSnap(ARC[key],key);render(snap);renderReview(ARC,snap);$('clock').textContent='快照 '+(ARC[key].u||mmdd(key)+' 15:00')}
-function loadArchive(){fetch('archive.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(a){if(a&&typeof a==='object'){ARC=a;fillDays();if(!$('daySel').value)renderReview(ARC,LAST);else showDay($('daySel').value)}}).catch(function(){})}
+if(!key||!ARC[key]){if(LAST){render(LAST);renderReview(ARC,LAST);updateYoy(ARC,LAST);$('clock').textContent='快照 '+LAST.u}return}
+var snap=arcToSnap(ARC[key],key);render(snap);renderReview(ARC,snap);updateYoy(ARC,snap);$('clock').textContent='快照 '+(ARC[key].u||mmdd(key)+' 15:00')}
+function updateYoy(arc,d){
+  if(!arc||!d||!d.zt||!d.dt)return;
+  var days=Object.keys(arc).sort(),td=d.td,key=(td&&arc[td])?td:(days[days.length-1]||''),pos=days.indexOf(key);
+  if(pos<1)return;
+  var pe=arc[days[pos-1]],zt=d.zt.tc,zb=d.zb.tc,dt=d.dt.tc;
+  var y=function(v,lb){return v==null?'':' <span class="yoy" title="昨日'+lb+' '+v+' 家">昨'+v+'</span>'};
+  $('k1b').innerHTML=(zt==null?'--':zt)+y(pe.zt_tc,'涨停');
+  $('k2b').innerHTML=(dt==null?'--':dt)+y(pe.dt_tc,'跌停');
+  var pfb=(pe.zt_tc!=null&&pe.zb_tc!=null&&pe.zt_tc+pe.zb_tc>0)?Math.round(pe.zt_tc/(pe.zt_tc+pe.zb_tc)*100):null;
+  $('k2sub').innerHTML='封板率 '+(zt+zb?Math.round(zt/(zt+zb)*100):0)+'%'+(pfb!=null?'/昨'+pfb+'%':'');
+}
+function loadArchive(){fetch('archive.json?ts='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(a){if(a&&typeof a==='object'){ARC=a;fillDays();if(!$('daySel').value){renderReview(ARC,LAST);updateYoy(ARC,LAST)}else showDay($('daySel').value)}}).catch(function(){})}
 var busy=false,curU='',polling=0,next=0,lastAuto=0,lastChk=0;
 function load(manual){
 if(busy)return;busy=true;
