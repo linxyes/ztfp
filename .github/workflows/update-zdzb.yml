@@ -151,6 +151,7 @@ jobs:
           HARD_END=$(( $(date +%s) + 340 * 60 ))
           [ "$WIN_END" -gt "$HARD_END" ] && WIN_END=$HARD_END
           echo "[$(ts)] 长循环开始，窗口截止 $(TZ=Asia/Shanghai date -d @"$WIN_END" '+%H:%M:%S')"
+          FAILS=0
           while [ "$(date +%s)" -lt "$WIN_END" ]; do
             T0=$(date +%s)
             gap=$(gap_seconds)
@@ -163,7 +164,17 @@ jobs:
               S=$(( gap - age ))
             else
               echo "[$(ts)] 快照年龄 ${age}s >= ${gap}s，开始抓取"
-              if fetch_once; then S=$(( gap - ( $(date +%s) - T0 ) )); else S=45; fi
+              if fetch_once; then
+                FAILS=0
+                S=$(( gap - ( $(date +%s) - T0 ) ))
+              else
+                FAILS=$(( FAILS + 1 ))
+                if [ "$FAILS" -ge 3 ]; then
+                  echo "[$(ts)] 连续 3 轮抓取失败，主动退出释放并发组，交给外部门铃拉起新 run"
+                  exit 1
+                fi
+                S=45
+              fi
             fi
             [ "$S" -gt 60 ] && S=60
             [ "$S" -lt 1 ] && S=1
