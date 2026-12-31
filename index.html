@@ -33,7 +33,7 @@ h1{font-size:26px;font-weight:800;letter-spacing:.5px}
 .kpi .dt{color:var(--up);font-size:12px;font-weight:700;margin-left:3px}
 .kpi .big{font-size:42px;font-weight:800;letter-spacing:-1.5px;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.15}
 .kpi .big .slash{color:var(--bd);margin:0 8px;font-weight:400}
-.kpi .big .a{color:var(--up)} .kpi.k2 .big .a{color:var(--dn)} .kpi .big .yoy{font-size:12px;font-weight:600;color:var(--mut);margin-left:3px;letter-spacing:0} .kpi.k3 .big .a{color:var(--acc)}
+.kpi .big .a{color:var(--up)} .kpi.k2 .big .a{color:var(--dn)} .kpi .big .yoy{font-size:12px;font-weight:600;color:var(--mut);margin-left:3px;letter-spacing:0} .kpi .big .tr{display:inline-block;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;margin-left:5px;vertical-align:middle}.kpi .big .tr.up{border-bottom:9px solid var(--up)}.kpi .big .tr.dn{border-top:9px solid var(--dn)} .kpi.k3 .big .a{color:var(--acc)}
 .kpi .sub{color:var(--mut);font-size:12px;margin-top:5px}
 .mkt{display:grid;grid-template-columns:1fr 1.65fr;gap:14px;margin-bottom:14px}
 .mi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:13px 16px}
@@ -100,7 +100,7 @@ tr:nth-child(even) td{background:rgba(255,255,255,.015)}
   .kpi .lb{font-size:11px}
   .kpi .dt{font-size:10px}
   .kpi .big{font-size:28px;margin-top:3px;letter-spacing:-1px}
-  .kpi .sub{font-size:10px;margin-top:3px} .kpi .big .yoy{font-size:9px;margin-left:1px}
+  .kpi .sub{font-size:10px;margin-top:3px} .kpi .big .yoy{font-size:9px;margin-left:1px} .kpi .big .tr{border-left-width:4px;border-right-width:4px;margin-left:2px;border-bottom-width:7px;border-top-width:7px}
   .mkt{gap:8px;margin-bottom:12px}
   .mi{padding:9px 12px;border-radius:10px}
   .mi .ml{font-size:11px}
@@ -198,7 +198,7 @@ footer{max-width:1500px;margin:10px auto 0;padding:0 22px;font-size:10px;color:v
 <div class="kpis">
   <div class="kpi k1">
     <div class="lb">首板/涨停 <span class="dt" id="k1dt"></span></div>
-    <div class="big"><span class="a" id="k1a">--</span><span class="slash">/</span><span id="k1b">--</span></div>
+    <div class="big"><span id="k1a">--</span><span class="slash">/</span><span class="a" id="k1b">--</span></div>
     <div class="sub" id="k1sub">--</div>
   </div>
   <div class="kpi k2">
@@ -341,8 +341,9 @@ function updateYoy(arc,d){
   if(pos<1)return;
   var pe=arc[days[pos-1]],zt=d.zt.tc,zb=d.zb.tc,dt=d.dt.tc;
   var y=function(v,lb){return v==null?'':' <span class="yoy" title="昨日'+lb+' '+v+' 家">昨'+v+'</span>'};
-  $('k1b').innerHTML=(zt==null?'--':zt)+y(pe.zt_tc,'涨停');
-  $('k2b').innerHTML=(dt==null?'--':dt)+y(pe.dt_tc,'跌停');
+  var t=function(cur,prev,upMore){if(cur==null||prev==null||cur===prev)return'';var up=upMore?cur>prev:cur<prev;return up?' <i class="tr up" title="较昨日'+(upMore?'增多':'减少')+'"></i>':' <i class="tr dn" title="较昨日'+(upMore?'减少':'增多')+'"></i>'};
+  $('k1b').innerHTML=(zt==null?'--':zt)+y(pe.zt_tc,'涨停')+t(zt,pe.zt_tc,true);
+  $('k2b').innerHTML=(dt==null?'--':dt)+y(pe.dt_tc,'跌停')+t(dt,pe.dt_tc,false);
   var pfb=(pe.zt_tc!=null&&pe.zb_tc!=null&&pe.zt_tc+pe.zb_tc>0)?Math.round(pe.zt_tc/(pe.zt_tc+pe.zb_tc)*100):null;
   $('k2sub').innerHTML='封板率 '+(zt+zb?Math.round(zt/(zt+zb)*100):0)+'%'+(pfb!=null?'/昨'+pfb+'%':'');
 }
